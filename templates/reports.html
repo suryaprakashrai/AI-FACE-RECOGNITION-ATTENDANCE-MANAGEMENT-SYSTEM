@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+
+{% block title %}Reports & Export | AI Attendance System{% endblock %}
+{% block page_title %}Attendance Reports & Export Engine{% endblock %}
+
+{% block content %}
+<!-- Filter Bar -->
+<div class="card" style="margin-bottom: 1.5rem;">
+    <div class="section-header" style="margin-bottom: 1rem;">
+        <h2><i class="fas fa-filter text-primary"></i> Report Filters</h2>
+        <div style="display: flex; gap: 0.5rem;">
+            <a href="/api/export/csv" class="btn btn-success" target="_blank">
+                <i class="fas fa-file-csv"></i> Export CSV
+            </a>
+            <a href="/api/export/excel" class="btn btn-primary" target="_blank">
+                <i class="fas fa-file-excel"></i> Export Excel
+            </a>
+            <a href="/api/export/pdf" class="btn btn-danger" target="_blank">
+                <i class="fas fa-file-pdf"></i> Export PDF / Print
+            </a>
+        </div>
+    </div>
+
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem;">
+        <div>
+            <label style="font-size: 0.85rem; font-weight: 600;">Start Date</label>
+            <input type="date" id="rep-start-date" class="form-control" onchange="loadReportsData()">
+        </div>
+        <div>
+            <label style="font-size: 0.85rem; font-weight: 600;">End Date</label>
+            <input type="date" id="rep-end-date" class="form-control" onchange="loadReportsData()">
+        </div>
+        <div>
+            <label style="font-size: 0.85rem; font-weight: 600;">Department</label>
+            <select id="rep-dept" class="form-select" onchange="loadReportsData()">
+                <option value="">All Departments</option>
+                {% for d in departments %}
+                    <option value="{{ d.name }}">{{ d.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div>
+            <label style="font-size: 0.85rem; font-weight: 600;">Subject</label>
+            <select id="rep-subject" class="form-select" onchange="loadReportsData()">
+                <option value="">All Subjects</option>
+                {% for sj in subjects %}
+                    <option value="{{ sj.subject }}">{{ sj.subject }}</option>
+                {% endfor %}
+            </select>
+        </div>
+    </div>
+</div>
+
+<!-- Report Results Table -->
+<div class="card">
+    <div class="table-container">
+        <table class="custom-table">
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Time</th>
+                    <th>Student ID</th>
+                    <th>Name</th>
+                    <th>Department</th>
+                    <th>Sem/Sec</th>
+                    <th>Subject</th>
+                    <th>Faculty</th>
+                    <th>Period</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody id="reports-tbody">
+                <tr><td colspan="10" class="text-center">Loading reports...</td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', loadReportsData);
+
+async function loadReportsData() {
+    const sDate = document.getElementById('rep-start-date').value;
+    const eDate = document.getElementById('rep-end-date').value;
+    const dept = document.getElementById('rep-dept').value;
+    const subject = document.getElementById('rep-subject').value;
+
+    const url = `/api/reports/data?start_date=${sDate}&end_date=${eDate}&department=${encodeURIComponent(dept)}&subject=${encodeURIComponent(subject)}`;
+    
+    try {
+        const res = await fetch(url);
+        const data = await res.json();
+        const tbody = document.getElementById('reports-tbody');
+
+        if (data.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="10" class="text-center text-muted">No records found matching filters.</td></tr>`;
+            return;
+        }
+
+        tbody.innerHTML = data.map(r => `
+            <tr>
+                <td><strong>${r.date}</strong></td>
+                <td>${r.time}</td>
+                <td><strong>${r.student_id}</strong></td>
+                <td>${r.name}</td>
+                <td>${r.department}</td>
+                <td>Sem ${r.semester} - Sec ${r.section}</td>
+                <td>${r.subject}</td>
+                <td>${r.faculty}</td>
+                <td>Period ${r.period}</td>
+                <td><span class="badge badge-success"><i class="fas fa-check"></i> ${r.status}</span></td>
+            </tr>
+        `).join('');
+
+    } catch (e) {
+        console.error("Reports load error:", e);
+    }
+}
+</script>
+{% endblock %}

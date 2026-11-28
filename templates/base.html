@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}AI Attendance Management System{% endblock %}</title>
+    <!-- FontAwesome & Fonts -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Chart.js & FullCalendar CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.8/index.global.min.js"></script>
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar Navigation -->
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <img src="{{ settings.get('logo_url', '/static/images/logo.png') }}" alt="Logo" onerror="this.src='https://cdn-icons-png.flaticon.com/512/3135/3135715.png'">
+                <div>
+                    <h2>{{ settings.get('college_name', 'College Attendance') }}</h2>
+                    <span>AI Portal v2.0</span>
+                </div>
+            </div>
+            <ul class="sidebar-menu">
+                <li class="sidebar-item {% if request.endpoint == 'dashboard' %}active{% endif %}">
+                    <a href="{{ url_for('dashboard') }}"><i class="fas fa-th-large"></i> Dashboard</a>
+                </li>
+                <li class="sidebar-item {% if request.endpoint == 'students' %}active{% endif %}">
+                    <a href="{{ url_for('students') }}"><i class="fas fa-user-graduate"></i> Student Directory</a>
+                </li>
+                <li class="sidebar-item {% if request.endpoint == 'attendance' %}active{% endif %}">
+                    <a href="{{ url_for('attendance') }}"><i class="fas fa-camera"></i> Live Attendance</a>
+                </li>
+                <li class="sidebar-item {% if request.endpoint == 'timetable' %}active{% endif %}">
+                    <a href="{{ url_for('timetable') }}"><i class="fas fa-calendar-alt"></i> Timetable</a>
+                </li>
+                <li class="sidebar-item">
+                    <a href="{{ url_for('timetable') }}#class-replacements"><i class="fas fa-user-clock"></i> Class Replacement</a>
+                </li>
+                <li class="sidebar-item {% if request.endpoint == 'calendar' %}active{% endif %}">
+                    <a href="{{ url_for('calendar') }}"><i class="fas fa-calendar-check"></i> Calendar</a>
+                </li>
+                <li class="sidebar-item {% if request.endpoint == 'reports' %}active{% endif %}">
+                    <a href="{{ url_for('reports') }}"><i class="fas fa-chart-line"></i> Reports & Export</a>
+                </li>
+                <li class="sidebar-item {% if request.endpoint == 'settings' %}active{% endif %}">
+                    <a href="{{ url_for('settings') }}"><i class="fas fa-cog"></i> System Settings</a>
+                </li>
+            </ul>
+        </aside>
+
+        <!-- Main Wrapper -->
+        <div class="main-wrapper">
+            <!-- Topbar Header -->
+            <header class="topbar">
+                <div class="topbar-left">
+                    <div class="topbar-title">
+                        <h1>{% block page_title %}Dashboard{% endblock %}</h1>
+                    </div>
+                    <div id="topbar-active-period" class="active-period-badge">
+                        <i class="fas fa-spinner fa-spin"></i> Checking timetable...
+                    </div>
+                </div>
+                <div class="topbar-right">
+                    <div class="text-right d-none d-md-block" style="font-size: 0.85rem; color: var(--text-muted);">
+                        <div id="live-clock-time" style="font-weight: 700; color: var(--text-main);"></div>
+                        <div id="live-clock-date"></div>
+                    </div>
+                    <button class="theme-toggle" onclick="toggleTheme()" title="Toggle Light/Dark Theme">
+                        <i class="fas fa-moon"></i>
+                    </button>
+                    <div class="user-profile">
+                        <div class="user-avatar">A</div>
+                        <div>
+                            <div style="font-weight: 700; font-size: 0.9rem;">Admin</div>
+                            <a href="{{ url_for('logout') }}" style="font-size: 0.75rem; color: var(--danger); text-decoration: none;">Logout</a>
+                        </div>
+                    </div>
+                </div>
+            </header>
+
+            <!-- Main Page Content -->
+            <main class="content-body">
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                    {% if messages %}
+                        {% for category, message in messages %}
+                            <div class="toast toast-{{ category }}" style="margin-bottom: 1.5rem;">
+                                {{ message }}
+                            </div>
+                        {% endfor %}
+                    {% endif %}
+                {% endwith %}
+
+                {% block content %}{% endblock %}
+            </main>
+        </div>
+    </div>
+
+    <!-- Global Toast Container -->
+    <div id="toast-container"></div>
+
+    <!-- Scripts -->
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+
+{% block title %}Calendar View | AI Attendance System{% endblock %}
+{% block page_title %}Academic Attendance Calendar{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div style="display: flex; gap: 1.5rem; margin-bottom: 1.5rem; align-items: center;">
+        <div style="display: flex; align-items: center; gap: 0.5rem;">
+            <span style="width: 14px; height: 14px; background: #10b981; border-radius: 3px; display: inline-block;"></span>
+            <span style="font-size: 0.85rem; font-weight: 600;">Present Attendance Marked</span>
+        </div>
+        <div style="display: flex; align-items: center; gap: 0.5rem;">
+            <span style="width: 14px; height: 14px; background: #3b82f6; border-radius: 3px; display: inline-block;"></span>
+            <span style="font-size: 0.85rem; font-weight: 600;">Official College Holiday</span>
+        </div>
+    </div>
+
+    <div id="calendar" style="min-height: 550px;"></div>
+</div>
+
+<!-- Date Details Modal -->
+<div class="modal" id="calendarDateModal">
+    <div class="modal-content" style="max-width: 650px;">
+        <div class="modal-header">
+            <h3 id="modal-date-title">Attendance Details</h3>
+            <button class="close-modal" onclick="closeModal('calendarDateModal')">&times;</button>
+        </div>
+        <div class="table-container">
+            <table class="custom-table">
+                <thead>
+                    <tr>
+                        <th>Time</th>
+                        <th>Student ID</th>
+                        <th>Name</th>
+                        <th>Subject</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody id="calendar-modal-tbody">
+                    <tr><td colspan="5" class="text-center">Loading...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    var calendarEl = document.getElementById('calendar');
+    var calendar = new FullCalendar.Calendar(calendarEl, {
+        initialView: 'dayGridMonth',
+        headerToolbar: {
+            left: 'prev,next today',
+            center: 'title',
+            right: 'dayGridMonth,timeGridWeek'
+        },
+        hiddenDays: [0], // Sunday Disabled
+        events: '/api/calendar_events',
+        dateClick: function(info) {
+            fetchDateDetails(info.dateStr);
+        },
+        eventClick: function(info) {
+            if (info.event.startStr) {
+                fetchDateDetails(info.event.startStr.split('T')[0]);
+            }
+        }
+    });
+    calendar.render();
+});
+
+async function fetchDateDetails(dateStr) {
+    document.getElementById('modal-date-title').innerText = `Attendance Log: ${dateStr}`;
+    openModal('calendarDateModal');
+
+    try {
+        const res = await fetch(`/api/attendance/logs?date=${dateStr}`);
+        const data = await res.json();
+        const tbody = document.getElementById('calendar-modal-tbody');
+
+        if (data.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="5" class="text-center text-muted">No attendance activity recorded for ${dateStr}.</td></tr>`;
+            return;
+        }
+
+        tbody.innerHTML = data.map(r => `
+            <tr>
+                <td>${r.time}</td>
+                <td><strong>${r.student_id}</strong></td>
+                <td>${r.name}</td>
+                <td>${r.subject}</td>
+                <td><span class="badge badge-success">${r.status}</span></td>
+            </tr>
+        `).join('');
+    } catch (e) {
+        console.error("Calendar date fetch error:", e);
+    }
+}
+</script>
+{% endblock %}

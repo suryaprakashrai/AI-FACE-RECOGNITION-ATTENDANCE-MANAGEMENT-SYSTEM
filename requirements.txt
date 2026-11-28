@@ -1,0 +1,5 @@
+Flask==3.0.3
+opencv-contrib-python==4.13.0.92
+numpy==2.3.5
+Werkzeug==3.0.3
+Pillow==12.3.0

@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Attendance Report Printout</title>
+    <style>
+        body { font-family: 'Helvetica Neue', Arial, sans-serif; color: #1e293b; padding: 2rem; }
+        .header { text-align: center; margin-bottom: 2rem; border-bottom: 2px solid #2563eb; padding-bottom: 1rem; }
+        .header h1 { margin: 0; color: #2563eb; font-size: 1.8rem; }
+        .header p { margin: 0.3rem 0 0 0; color: #64748b; font-size: 0.9rem; }
+        table { width: 100%; border-collapse: collapse; margin-top: 1rem; font-size: 0.85rem; }
+        th, td { border: 1px solid #cbd5e1; padding: 0.6rem; text-align: left; }
+        th { background-color: #f1f5f9; font-weight: bold; }
+        tr:nth-child(even) { background-color: #f8fafc; }
+        .badge { background-color: #ecfdf5; color: #10b981; padding: 0.2rem 0.5rem; border-radius: 4px; font-weight: bold; }
+        @media print {
+            .no-print { display: none; }
+        }
+    </style>
+</head>
+<body onload="window.print()">
+    <div class="no-print" style="margin-bottom: 1rem;">
+        <button onclick="window.print()" style="padding: 0.5rem 1rem; background: #2563eb; color: white; border: none; border-radius: 4px; cursor: pointer;">
+            Print / Save as PDF
+        </button>
+    </div>
+
+    <div class="header">
+        <h1>College Attendance Official Report</h1>
+        <p>Generated on: {{ print_date }} | Total Records: {{ records|length }}</p>
+    </div>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Date</th>
+                <th>Time</th>
+                <th>Student ID</th>
+                <th>Student Name</th>
+                <th>Department</th>
+                <th>Sem/Sec</th>
+                <th>Subject</th>
+                <th>Faculty</th>
+                <th>Status</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for r in records %}
+            <tr>
+                <td>{{ r.date }}</td>
+                <td>{{ r.time }}</td>
+                <td><strong>{{ r.student_id }}</strong></td>
+                <td>{{ r.name }}</td>
+                <td>{{ r.department }}</td>
+                <td>Sem {{ r.semester }} ({{ r.section }})</td>
+                <td>{{ r.subject }}</td>
+                <td>{{ r.faculty }}</td>
+                <td><span class="badge">{{ r.status }}</span></td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</body>
+</html>

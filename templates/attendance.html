@@ -1,0 +1,222 @@
+{% extends "base.html" %}
+
+{% block title %}Live Attendance Scanner | AI Attendance System{% endblock %}
+{% block page_title %}Real-Time AI Face Scanner & Logs{% endblock %}
+
+{% block content %}
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 2rem;">
+    <!-- Live AI Webcam Scanner Card -->
+    <div class="card">
+        <div class="section-header">
+            <h2><i class="fas fa-camera text-primary"></i> Live AI Face Scanner</h2>
+            <span id="scanner-status-text" class="badge badge-danger p-2">SCANNER INACTIVE</span>
+        </div>
+
+        <div class="webcam-box" style="margin-bottom: 1.25rem;">
+            <video id="scanner-video" autoplay playsinline muted style="display: block; position: absolute; top: 0; left: 0;"></video>
+            <canvas id="scanner-canvas" style="position: absolute; top: 0; left: 0; z-index: 10;"></canvas>
+            <div class="scanner-overlay"><i class="fas fa-microchip"></i> Real-time Face Recognition Engine</div>
+        </div>
+
+        <div style="display: flex; gap: 1rem; justify-content: center;">
+            <button id="btn-start-scanner" class="btn btn-success" onclick="startAttendanceScanner()">
+                <i class="fas fa-play"></i> Start Attendance Scanner
+            </button>
+            <button id="btn-stop-scanner" class="btn btn-danger" onclick="stopAttendanceScanner()" style="display: none;">
+                <i class="fas fa-stop"></i> Stop Attendance Scanner
+            </button>
+        </div>
+    </div>
+
+    <!-- Manual Attendance Override & Active Period Status -->
+    <div style="display: flex; flex-direction: column; gap: 1.5rem;">
+        <!-- Active Period Quick Box -->
+        <div class="card" style="background: var(--primary-light); border-color: var(--primary);">
+            <div class="section-header">
+                <h2><i class="fas fa-clock text-primary"></i> Current Class Period Rule</h2>
+            </div>
+            <div id="active-period-info">
+                <p style="font-weight: 700; font-size: 1.1rem; color: var(--primary);">Loading active timetable period...</p>
+                <p style="font-size: 0.85rem; color: var(--text-muted);">Attendance is only marked once per student during active class timings.</p>
+            </div>
+        </div>
+
+        <!-- Manual Attendance Form -->
+        <div class="card">
+            <div class="section-header">
+                <h2><i class="fas fa-pen text-warning"></i> Manual Attendance Override</h2>
+            </div>
+            <form id="manual-att-form" onsubmit="handleManualAttendance(event)">
+                <div class="form-group" style="margin-bottom: 1rem;">
+                    <label>Select Student *</label>
+                    <select name="student_id" class="form-select" required>
+                        <option value="">-- Select Student --</option>
+                        {% for st in students %}
+                            <option value="{{ st.student_id }}">{{ st.student_id }} - {{ st.name }} ({{ st.department }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem;">
+                    <div>
+                        <label>Subject</label>
+                        <select name="subject" class="form-select">
+                            {% for sj in subjects %}
+                                <option value="{{ sj.subject }}">{{ sj.subject }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div>
+                        <label>Status</label>
+                        <select name="status" class="form-select">
+                            <option value="Present">Present</option>
+                            <option value="Absent">Absent</option>
+                            <option value="Late">Late</option>
+                        </select>
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-warning" style="width: 100%; justify-content: center;">
+                    <i class="fas fa-check-double"></i> Submit Manual Attendance
+                </button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Today's Live Attendance Logs Table -->
+<div class="card">
+    <div class="section-header">
+        <h2><i class="fas fa-list-alt text-success"></i> Today's Attendance Activity Logs</h2>
+        <button id="refresh-attendance-logs" type="button" class="btn btn-outline" onclick="loadTodayAttendanceLogs()">
+            <i class="fas fa-sync"></i> Refresh Logs
+        </button>
+    </div>
+
+    <div class="table-container">
+        <table class="custom-table">
+            <thead>
+                <tr>
+                    <th>Time</th>
+                    <th>Student ID</th>
+                    <th>Student Name</th>
+                    <th>Department</th>
+                    <th>Subject</th>
+                    <th>Faculty</th>
+                    <th>Period</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody id="attendance-logs-tbody">
+                <tr><td colspan="8" class="text-center">Loading today's logs...</td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/attendance.js') }}"></script>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    loadTodayAttendanceLogs();
+    fetchActivePeriodInfo();
+});
+
+async function fetchActivePeriodInfo() {
+    try {
+        const res = await fetch('/api/dashboard_metrics');
+        const data = await res.json();
+        const box = document.getElementById('active-period-info');
+        if (data.active_period) {
+            const p = data.active_period;
+            box.innerHTML = `
+                <div style="margin-bottom: 0.5rem;"><span class="badge badge-success">ACTIVE PERIOD ${p.period_number}</span></div>
+                <h3 style="font-size: 1.2rem; font-weight: 800;">${p.subject}</h3>
+                <p style="font-size: 0.9rem;"><strong>Faculty:</strong> ${p.faculty} | <strong>Room:</strong> ${p.room_number}</p>
+                ${p.is_replacement ? `<p style="font-size: 0.85rem;"><span class="badge badge-warning">MANUAL CLASS REPLACEMENT</span> Regular class: ${p.scheduled_subject} — ${p.scheduled_faculty}</p>` : ''}
+                <p style="font-size: 0.85rem; color: var(--text-muted);"><strong>Timings:</strong> ${p.start_time} to ${p.end_time}</p>
+            `;
+        } else {
+            box.innerHTML = `
+                <div style="margin-bottom: 0.5rem;"><span class="badge badge-danger">NO ACTIVE CLASS</span></div>
+                <h3 style="font-size: 1.1rem; font-weight: 700;">No Period Running Right Now</h3>
+                <p style="font-size: 0.85rem; color: var(--text-muted);">System will automatically detect and mark faces when a class period starts.</p>
+            `;
+        }
+    } catch (e) {
+        console.error("Failed to fetch active period info:", e);
+    }
+}
+
+let attendanceLogsLoading = false;
+
+async function loadTodayAttendanceLogs() {
+    if (attendanceLogsLoading) return;
+
+    attendanceLogsLoading = true;
+    const refreshButton = document.getElementById('refresh-attendance-logs');
+    const refreshIcon = refreshButton.querySelector('i');
+    refreshButton.disabled = true;
+    refreshIcon.classList.add('fa-spin');
+
+    try {
+        const res = await fetch('/api/attendance/logs', { cache: 'no-store' });
+        if (!res.ok) {
+            throw new Error(`Request failed (${res.status})`);
+        }
+
+        const data = await res.json();
+        const tbody = document.getElementById('attendance-logs-tbody');
+        if (!Array.isArray(data)) {
+            throw new Error('Unexpected response while loading attendance logs.');
+        }
+
+        if (data.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="8" class="text-center text-muted">No attendance recorded today yet.</td></tr>`;
+            return;
+        }
+
+        tbody.innerHTML = data.map(log => `
+            <tr>
+                <td><strong>${log.time}</strong></td>
+                <td>${log.student_id}</td>
+                <td>${log.name}</td>
+                <td>${log.department}</td>
+                <td>${log.subject}</td>
+                <td>${log.faculty}</td>
+                <td>Period ${log.period}</td>
+                <td><span class="badge badge-success"><i class="fas fa-check"></i> ${log.status}</span></td>
+            </tr>
+        `).join('');
+    } catch (e) {
+        console.error("Failed to load logs:", e);
+        document.getElementById('attendance-logs-tbody').innerHTML =
+            `<tr><td colspan="8" class="text-center text-danger">Could not load attendance logs. Please try again.</td></tr>`;
+        showToast("Could not refresh attendance logs. Please try again.", "danger");
+    } finally {
+        refreshButton.disabled = false;
+        refreshIcon.classList.remove('fa-spin');
+        attendanceLogsLoading = false;
+    }
+}
+
+async function handleManualAttendance(event) {
+    event.preventDefault();
+    const form = document.getElementById('manual-att-form');
+    const formData = new FormData(form);
+
+    try {
+        const res = await fetch('/api/mark_manual_attendance', { method: 'POST', body: formData });
+        const data = await res.json();
+        if (data.success) {
+            showToast(data.message, "success");
+            loadTodayAttendanceLogs();
+            form.reset();
+        } else {
+            showToast(data.message, "danger");
+        }
+    } catch (e) {
+        showToast("Error: " + e.message, "danger");
+    }
+}
+</script>
+{% endblock %}

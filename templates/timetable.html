@@ -1,0 +1,268 @@
+{% extends "base.html" %}
+
+{% block title %}Timetable Management | AI Attendance System{% endblock %}
+{% block page_title %}Weekly Timetable & Period Schedules{% endblock %}
+
+{% block content %}
+<section id="class-replacements" class="card" style="margin-bottom: 2rem;">
+    <div class="section-header">
+        <h2><i class="fas fa-user-clock text-warning"></i> Class Replacement</h2>
+    </div>
+    <p style="color: var(--text-muted); margin-bottom: 1.25rem;">
+        Record a staff/subject change for one date and period. Attendance will use this replacement automatically during that scheduled class.
+    </p>
+    <form id="replacement-form" onsubmit="handleReplacementSubmit(event)">
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; margin-bottom: 1rem;">
+            <div>
+                <label>Date *</label>
+                <input type="date" name="replacement_date" class="form-control" required>
+            </div>
+            <div>
+                <label>Period *</label>
+                <select name="period_number" class="form-select" required>
+                    <option value="">-- Select Period --</option>
+                    {% for period in range(1, 7) %}
+                    <option value="{{ period }}">Period {{ period }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <label>Replacement Staff *</label>
+                <select name="faculty" class="form-select" required>
+                    <option value="">-- Select Staff --</option>
+                    {% for faculty in faculties %}
+                    <option value="{{ faculty.faculty }}">{{ faculty.faculty }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <label>Subject Being Taught *</label>
+                <select name="subject" class="form-select" required>
+                    <option value="">-- Select Subject --</option>
+                    {% for subject in subjects %}
+                    <option value="{{ subject.subject }}">{{ subject.subject }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+        </div>
+        <button type="submit" class="btn btn-primary">
+            <i class="fas fa-save"></i> Save Class Replacement
+        </button>
+    </form>
+
+    <div class="table-container" style="margin-top: 1.5rem;">
+        <table class="custom-table">
+            <thead>
+                <tr><th>Date</th><th>Period</th><th>Replacement Subject</th><th>Replacement Staff</th><th>Action</th></tr>
+            </thead>
+            <tbody>
+                {% if replacements|length == 0 %}
+                <tr><td colspan="5" class="text-center text-muted">No class replacements have been scheduled.</td></tr>
+                {% else %}
+                    {% for replacement in replacements %}
+                    <tr>
+                        <td>{{ replacement.replacement_date }}</td>
+                        <td><span class="badge badge-primary">Period {{ replacement.period_number }}</span></td>
+                        <td><strong>{{ replacement.subject }}</strong></td>
+                        <td>{{ replacement.faculty }}</td>
+                        <td>
+                            <button class="btn btn-outline text-danger" type="button" style="padding: 0.3rem 0.6rem; font-size: 0.8rem;" onclick="deleteClassReplacement('{{ replacement.id }}')">
+                                <i class="fas fa-trash"></i> Remove
+                            </button>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<div class="section-header">
+    <h2><i class="fas fa-calendar-alt text-primary"></i> Master Weekly Schedule</h2>
+    <button class="btn btn-primary" onclick="openModal('timetableModal')">
+        <i class="fas fa-plus"></i> Add Period Schedule
+    </button>
+</div>
+
+<div class="table-container">
+    <table class="custom-table">
+        <thead>
+            <tr>
+                <th>Day</th>
+                <th>Period</th>
+                <th>Timings</th>
+                <th>Subject</th>
+                <th>Faculty</th>
+                <th>Room Number</th>
+                <th>Action</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% if timetable|length == 0 %}
+                <tr><td colspan="7" class="text-center text-muted">No timetable periods created yet. Click 'Add Period Schedule' above.</td></tr>
+            {% else %}
+                {% for row in timetable %}
+                <tr>
+                    <td><strong>{{ row.day_of_week }}</strong></td>
+                    <td><span class="badge badge-primary">Period {{ row.period_number }}</span></td>
+                    <td>{{ row.start_time }} - {{ row.end_time }}</td>
+                    <td><strong>{{ row.subject }}</strong></td>
+                    <td>{{ row.faculty }}</td>
+                    <td>{{ row.room_number }}</td>
+                    <td>
+                        <button class="btn btn-outline text-danger" style="padding: 0.3rem 0.6rem; font-size: 0.8rem;" onclick="deleteTimetableEntry('{{ row.id }}')">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </td>
+                </tr>
+                {% endfor %}
+            {% endif %}
+        </tbody>
+    </table>
+</div>
+
+<!-- Add Timetable Entry Modal -->
+<div class="modal" id="timetableModal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3>Create Period Schedule</h3>
+            <button class="close-modal" onclick="closeModal('timetableModal')">&times;</button>
+        </div>
+        <form id="timetable-form" onsubmit="handleTimetableSubmit(event)">
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem;">
+                <div>
+                    <label>Day of Week *</label>
+                    <select name="day_of_week" class="form-select" required>
+                        <option value="Monday">Monday</option>
+                        <option value="Tuesday">Tuesday</option>
+                        <option value="Wednesday">Wednesday</option>
+                        <option value="Thursday">Thursday</option>
+                        <option value="Friday">Friday</option>
+                        <option value="Saturday">Saturday</option>
+                    </select>
+                </div>
+                <div>
+                    <label>Period Number *</label>
+                    <select name="period_number" class="form-select" required>
+                        <option value="1">Period 1</option>
+                        <option value="2">Period 2</option>
+                        <option value="3">Period 3</option>
+                        <option value="4">Period 4</option>
+                        <option value="5">Period 5</option>
+                        <option value="6">Period 6</option>
+                    </select>
+                </div>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem;">
+                <div>
+                    <label>Start Time * (HH:MM)</label>
+                    <input type="time" name="start_time" class="form-control" required value="09:00">
+                </div>
+                <div>
+                    <label>End Time * (HH:MM)</label>
+                    <input type="time" name="end_time" class="form-control" required value="09:50">
+                </div>
+            </div>
+
+            <div class="form-group" style="margin-bottom: 1rem;">
+                <label>Subject Name *</label>
+                <input type="text" name="subject" class="form-control" required placeholder="e.g. Artificial Intelligence">
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.5rem;">
+                <div>
+                    <label>Faculty Name *</label>
+                    <input type="text" name="faculty" class="form-control" required placeholder="Dr. Smith">
+                </div>
+                <div>
+                    <label>Room Number *</label>
+                    <input type="text" name="room_number" class="form-control" required placeholder="Lab 101">
+                </div>
+            </div>
+
+            <div style="display: flex; justify-content: flex-end; gap: 0.75rem;">
+                <button type="button" class="btn btn-outline" onclick="closeModal('timetableModal')">Cancel</button>
+                <button type="submit" class="btn btn-primary">Save Schedule</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function handleReplacementSubmit(e) {
+    e.preventDefault();
+    const form = document.getElementById('replacement-form');
+    try {
+        const res = await fetch('/api/class-replacements/add', {
+            method: 'POST',
+            body: new FormData(form)
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+            showToast(data.message || 'Could not save class replacement.', "danger");
+            return;
+        }
+        showToast(data.message, "success");
+        location.reload();
+    } catch (err) {
+        showToast("Error: " + err.message, "danger");
+    }
+}
+
+async function deleteClassReplacement(id) {
+    if (!confirm("Remove this class replacement? Attendance will use the regular timetable again.")) return;
+    try {
+        const res = await fetch(`/api/class-replacements/delete/${id}`, { method: 'POST' });
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+            showToast(data.message || 'Could not remove class replacement.', "danger");
+            return;
+        }
+        showToast(data.message, "success");
+        location.reload();
+    } catch (err) {
+        showToast("Error: " + err.message, "danger");
+    }
+}
+
+async function handleTimetableSubmit(e) {
+    e.preventDefault();
+    const form = document.getElementById('timetable-form');
+    const formData = new FormData(form);
+
+    try {
+        const res = await fetch('/api/timetable/add', { method: 'POST', body: formData });
+        const data = await res.json();
+        if (data.success) {
+            showToast(data.message, "success");
+            location.reload();
+        } else {
+            showToast(data.message, "danger");
+        }
+    } catch (err) {
+        showToast("Error: " + err.message, "danger");
+    }
+}
+
+async function deleteTimetableEntry(id) {
+    if (!confirm("Are you sure you want to delete this timetable period?")) return;
+
+    try {
+        const res = await fetch(`/api/timetable/delete/${id}`, { method: 'POST' });
+        const data = await res.json();
+        if (data.success) {
+            showToast(data.message, "success");
+            location.reload();
+        } else {
+            showToast(data.message, "danger");
+        }
+    } catch (err) {
+        showToast("Error: " + err.message, "danger");
+    }
+}
+</script>
+{% endblock %}

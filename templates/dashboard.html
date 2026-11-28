@@ -1,0 +1,257 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard | AI Attendance System{% endblock %}
+{% block page_title %}Dashboard Overview{% endblock %}
+
+{% block content %}
+<!-- Metric Cards Grid -->
+<div class="metrics-grid">
+    <div class="card metric-card">
+        <div class="metric-icon blue"><i class="fas fa-users"></i></div>
+        <div class="metric-info">
+            <h3>Total Students</h3>
+            <div class="value" id="stat-total-students">0</div>
+        </div>
+    </div>
+    <div class="card metric-card">
+        <div class="metric-icon green"><i class="fas fa-user-check"></i></div>
+        <div class="metric-info">
+            <h3>Today Present</h3>
+            <div class="value" id="stat-today-present">0</div>
+        </div>
+    </div>
+    <div class="card metric-card">
+        <div class="metric-icon red"><i class="fas fa-user-times"></i></div>
+        <div class="metric-info">
+            <h3>Today Absent</h3>
+            <div class="value" id="stat-today-absent">0</div>
+        </div>
+    </div>
+    <div class="card metric-card">
+        <div class="metric-icon yellow"><i class="fas fa-chart-pie"></i></div>
+        <div class="metric-info">
+            <h3>Attendance %</h3>
+            <div class="value" id="stat-attendance-pct">0%</div>
+        </div>
+    </div>
+</div>
+
+<!-- Active Period Status Banner -->
+<div class="card" style="margin-bottom: 2rem; background: linear-gradient(135deg, var(--primary) 0%, #1e3a8a 100%); color: white;">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+        <div>
+            <span class="badge badge-success mb-2" style="background: rgba(255,255,255,0.2); color: white;">LIVE SYSTEM STATUS</span>
+            <h2 id="active-period-title" style="font-size: 1.4rem; font-weight: 700; margin-top: 0.2rem;">Checking active timetable...</h2>
+            <p id="active-period-desc" style="opacity: 0.85; font-size: 0.9rem;">Automated timetable lookup in progress...</p>
+        </div>
+        <div>
+            <a href="{{ url_for('attendance') }}" class="btn" style="background: white; color: var(--primary); font-weight: 700;">
+                <i class="fas fa-camera"></i> Launch AI Scanner
+            </a>
+        </div>
+    </div>
+</div>
+
+<!-- Charts Section -->
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1.5rem; margin-bottom: 2rem;">
+    <div class="card">
+        <div class="section-header">
+            <h2><i class="fas fa-chart-bar text-primary"></i> Department-Wise Attendance</h2>
+        </div>
+        <div style="height: 260px;">
+            <canvas id="deptChart"></canvas>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="section-header">
+            <h2><i class="fas fa-chart-line text-success"></i> 7-Day Attendance Trend</h2>
+        </div>
+        <div style="height: 260px;">
+            <canvas id="weeklyChart"></canvas>
+        </div>
+    </div>
+</div>
+
+<!-- Notifications & Alert Lists -->
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1.5rem;">
+    <!-- Today's Absent List -->
+    <div class="card">
+        <div class="section-header">
+            <h2><i class="fas fa-exclamation-circle text-danger"></i> Today's Absent Students</h2>
+            <span class="badge badge-danger" id="count-absent-today">0</span>
+        </div>
+        <div class="table-container" style="max-height: 250px; overflow-y: auto;">
+            <table class="custom-table">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Name</th>
+                        <th>Dept</th>
+                        <th>Sec</th>
+                    </tr>
+                </thead>
+                <tbody id="tbody-absent-today">
+                    <tr><td colspan="4" class="text-center">Loading...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Attendance Below 75% Alert -->
+    <div class="card">
+        <div class="section-header">
+            <h2><i class="fas fa-bell text-warning"></i> Low Attendance Warning (<75%)</h2>
+            <span class="badge badge-warning" id="count-low-att">0</span>
+        </div>
+        <div class="table-container" style="max-height: 250px; overflow-y: auto;">
+            <table class="custom-table">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Name</th>
+                        <th>Dept</th>
+                        <th>Att %</th>
+                    </tr>
+                </thead>
+                <tbody id="tbody-low-att">
+                    <tr><td colspan="4" class="text-center">Loading...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let deptChartInstance = null;
+let weeklyChartInstance = null;
+
+document.addEventListener('DOMContentLoaded', () => {
+    loadDashboardMetrics();
+    loadChartData();
+});
+
+async function loadDashboardMetrics() {
+    try {
+        const res = await fetch('/api/dashboard_metrics');
+        const data = await res.json();
+
+        document.getElementById('stat-total-students').innerText = data.total_students;
+        document.getElementById('stat-today-present').innerText = data.today_present;
+        document.getElementById('stat-today-absent').innerText = data.today_absent;
+        document.getElementById('stat-attendance-pct').innerText = data.attendance_pct + '%';
+
+        // Active period banner update
+        if (data.active_period) {
+            const p = data.active_period;
+            document.getElementById('active-period-title').innerText = `Period ${p.period_number}: ${p.subject}${p.is_replacement ? ' (Class Replacement)' : ''}`;
+            const regularClass = p.is_replacement ? ` | Regular class: ${p.scheduled_subject} — ${p.scheduled_faculty}` : '';
+            document.getElementById('active-period-desc').innerText = `Faculty: ${p.faculty} | Room: ${p.room_number} | Time: ${p.start_time} - ${p.end_time}${regularClass}`;
+        } else {
+            document.getElementById('active-period-title').innerText = "No Class Currently Active";
+            document.getElementById('active-period-desc').innerText = "Attendance scanner operates strictly during scheduled period hours.";
+        }
+
+        // Absent today table
+        const tbodyAbsent = document.getElementById('tbody-absent-today');
+        document.getElementById('count-absent-today').innerText = data.absent_today.length;
+        if (data.absent_today.length === 0) {
+            tbodyAbsent.innerHTML = `<tr><td colspan="4" class="text-center text-success">All students present today!</td></tr>`;
+        } else {
+            tbodyAbsent.innerHTML = data.absent_today.map(s => `
+                <tr>
+                    <td><strong>${s.student_id}</strong></td>
+                    <td>${s.name}</td>
+                    <td>${s.department}</td>
+                    <td>${s.section}</td>
+                </tr>
+            `).join('');
+        }
+
+        // Low attendance table
+        const tbodyLow = document.getElementById('tbody-low-att');
+        document.getElementById('count-low-att').innerText = data.low_attendance.length;
+        if (data.low_attendance.length === 0) {
+            tbodyLow.innerHTML = `<tr><td colspan="4" class="text-center text-success">No students below 75% requirement.</td></tr>`;
+        } else {
+            tbodyLow.innerHTML = data.low_attendance.map(s => `
+                <tr>
+                    <td><strong>${s.student_id}</strong></td>
+                    <td>${s.name}</td>
+                    <td>${s.department}</td>
+                    <td><span class="badge badge-danger">${s.percentage}%</span></td>
+                </tr>
+            `).join('');
+        }
+
+    } catch (err) {
+        console.error("Error loading metrics:", err);
+    }
+}
+
+async function loadChartData() {
+    try {
+        const res = await fetch('/api/chart_data');
+        const data = await res.json();
+
+        // Render Dept Chart
+        const ctxDept = document.getElementById('deptChart').getContext('2d');
+        if (deptChartInstance) deptChartInstance.destroy();
+        deptChartInstance = new Chart(ctxDept, {
+            type: 'bar',
+            data: {
+                labels: data.dept_labels,
+                datasets: [{
+                    label: 'Present Students Today',
+                    data: data.dept_present,
+                    backgroundColor: '#2563eb',
+                    borderRadius: 6
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } }
+            }
+        });
+
+        // Render Weekly Chart
+        const ctxWeekly = document.getElementById('weeklyChart').getContext('2d');
+        if (weeklyChartInstance) weeklyChartInstance.destroy();
+        weeklyChartInstance = new Chart(ctxWeekly, {
+            type: 'line',
+            data: {
+                labels: data.weekly_labels,
+                datasets: [
+                    {
+                        label: 'Present',
+                        data: data.weekly_present,
+                        borderColor: '#10b981',
+                        backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                        fill: true,
+                        tension: 0.3
+                    },
+                    {
+                        label: 'Absent',
+                        data: data.weekly_absent,
+                        borderColor: '#ef4444',
+                        backgroundColor: 'rgba(239, 68, 68, 0.1)',
+                        fill: true,
+                        tension: 0.3
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false
+            }
+        });
+
+    } catch (err) {
+        console.error("Error loading charts:", err);
+    }
+}
+</script>
+{% endblock %}

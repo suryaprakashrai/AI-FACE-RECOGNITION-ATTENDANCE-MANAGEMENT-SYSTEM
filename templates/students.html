@@ -1,0 +1,293 @@
+{% extends "base.html" %}
+
+{% block title %}Students Directory | AI Attendance System{% endblock %}
+{% block page_title %}Student Management Directory{% endblock %}
+
+{% block content %}
+<!-- Section Action Header -->
+<div class="section-header">
+    <h2><i class="fas fa-user-graduate text-primary"></i> Registered Students List</h2>
+    <button class="btn btn-primary" onclick="openAddStudentModal()">
+        <i class="fas fa-plus"></i> Register New Student
+    </button>
+</div>
+
+<!-- Search & Filter Bar -->
+<div class="filter-bar">
+    <div style="flex: 1; min-width: 200px;">
+        <input type="text" id="search-input" class="form-control" placeholder="Search by ID, Name, or Email..." onkeyup="loadStudentsTable()">
+    </div>
+    <div>
+        <select id="filter-dept" class="form-select" onchange="loadStudentsTable()">
+            <option value="">All Departments</option>
+            {% for d in departments %}
+                <option value="{{ d.name }}">{{ d.name }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <div>
+        <select id="filter-sem" class="form-select" onchange="loadStudentsTable()">
+            <option value="">All Semesters</option>
+            {% for s in semesters %}
+                <option value="{{ s.number }}">Semester {{ s.number }}</option>
+            {% endfor %}
+        </select>
+    </div>
+</div>
+
+<!-- Student Data Table -->
+<div class="table-container">
+    <table class="custom-table">
+        <thead>
+            <tr>
+                <th>Student ID</th>
+                <th>Name</th>
+                <th>Department</th>
+                <th>Sem / Sec</th>
+                <th>Contact</th>
+                <th>Face Status</th>
+                <th>Attended / Total</th>
+                <th>Att %</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody id="students-tbody">
+            <tr><td colspan="9" class="text-center">Loading students...</td></tr>
+        </tbody>
+    </table>
+</div>
+
+<!-- Add / Edit Student Modal -->
+<div class="modal" id="studentModal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3 id="modal-title">Register New Student</h3>
+            <button class="close-modal" onclick="closeModal('studentModal')">&times;</button>
+        </div>
+        <form id="student-form" onsubmit="handleStudentFormSubmit(event)">
+            <input type="hidden" id="edit-id" name="id">
+            
+            <div class="form-group" style="margin-bottom: 1rem;">
+                <label>Student Roll / ID *</label>
+                <input type="text" id="field-student-id" name="student_id" class="form-control" required placeholder="e.g. CS2026001">
+            </div>
+            
+            <div class="form-group" style="margin-bottom: 1rem;">
+                <label>Full Name *</label>
+                <input type="text" id="field-name" name="name" class="form-control" required placeholder="e.g. John Doe">
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem;">
+                <div>
+                    <label>Department *</label>
+                    <select id="field-dept" name="department" class="form-select" required>
+                        {% for d in departments %}
+                            <option value="{{ d.name }}">{{ d.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label>Semester *</label>
+                    <select id="field-sem" name="semester" class="form-select" required>
+                        {% for s in semesters %}
+                            <option value="{{ s.number }}">Semester {{ s.number }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem;">
+                <div>
+                    <label>Section</label>
+                    <input type="text" id="field-sec" name="section" class="form-control" placeholder="A" value="A">
+                </div>
+                <div>
+                    <label>Phone Number</label>
+                    <input type="text" id="field-phone" name="phone" class="form-control" placeholder="+1234567890">
+                </div>
+            </div>
+
+            <div class="form-group" style="margin-bottom: 1.5rem;">
+                <label>Email Address</label>
+                <input type="email" id="field-email" name="email" class="form-control" placeholder="john@college.edu">
+            </div>
+
+            <div style="display: flex; justify-content: flex-end; gap: 0.75rem;">
+                <button type="button" class="btn btn-outline" onclick="closeModal('studentModal')">Cancel</button>
+                <button type="submit" class="btn btn-primary">Save Student</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- AI Face Capture Modal -->
+<div class="modal" id="faceCaptureModal">
+    <div class="modal-content" style="max-width: 600px;">
+        <div class="modal-header">
+            <h3><i class="fas fa-camera text-primary"></i> AI Face Photo Enrollment</h3>
+            <button class="close-modal" onclick="closeFaceCaptureModal()">&times;</button>
+        </div>
+        <div style="text-align: center;">
+            <p id="capture-student-name" style="font-weight: 700; margin-bottom: 1rem;"></p>
+            
+            <div class="webcam-box" style="margin-bottom: 1rem;">
+                <video id="capture-video" autoplay playsinline muted></video>
+                <div class="scanner-overlay"><i class="fas fa-eye"></i> Positioning Face...</div>
+            </div>
+
+            <div style="margin-bottom: 1rem;">
+                <div id="capture-progress-text" style="font-weight: 700; font-size: 0.9rem; margin-bottom: 0.4rem;">0 / 20 photos captured</div>
+                <div style="background: var(--border-color); height: 10px; border-radius: 5px; overflow: hidden;">
+                    <div id="capture-progress-bar" style="background: var(--success); width: 0%; height: 100%; transition: width 0.2s;"></div>
+                </div>
+            </div>
+
+            <div style="display: flex; justify-content: center; gap: 1rem;">
+                <button id="btn-start-capture" class="btn btn-success" onclick="startAutoCapture()">
+                    <i class="fas fa-play"></i> Start 20 Photo Capture
+                </button>
+                <button class="btn btn-outline" onclick="closeFaceCaptureModal()">Done / Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/face_capture.js') }}"></script>
+<script>
+document.addEventListener('DOMContentLoaded', loadStudentsTable);
+
+async function loadStudentsTable() {
+    const search = document.getElementById('search-input').value;
+    const dept = document.getElementById('filter-dept').value;
+    const sem = document.getElementById('filter-sem').value;
+
+    const url = `/api/students/list?search=${encodeURIComponent(search)}&department=${encodeURIComponent(dept)}&semester=${encodeURIComponent(sem)}`;
+    
+    try {
+        const res = await fetch(url);
+        const data = await res.json();
+        const tbody = document.getElementById('students-tbody');
+
+        if (data.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="9" class="text-center text-muted">No students found matching filters.</td></tr>`;
+            return;
+        }
+
+        tbody.innerHTML = data.map(st => `
+            <tr>
+                <td><strong>${st.student_id}</strong></td>
+                <td>${st.name}</td>
+                <td>${st.department}</td>
+                <td>Sem ${st.semester} - Sec ${st.section}</td>
+                <td>${st.phone || '-'}</td>
+                <td>
+                    ${st.face_enrolled ? 
+                        `<span class="badge badge-success"><i class="fas fa-check"></i> Enrolled</span>` : 
+                        `<span class="badge badge-danger"><i class="fas fa-times"></i> Missing</span>`}
+                </td>
+                <td>${st.attended_classes} / ${st.total_conducted}</td>
+                <td>
+                    <span class="badge ${st.attendance_pct >= 75 ? 'badge-success' : 'badge-danger'}">
+                        ${st.attendance_pct}%
+                    </span>
+                </td>
+                <td>
+                    <button class="btn btn-outline" style="padding: 0.3rem 0.6rem; font-size: 0.8rem;" data-action="face-capture" data-student-id="${String(st.student_id).replace(/&/g, '&amp;').replace(/\"/g, '&quot;')}" data-student-name="${String(st.name).replace(/&/g, '&amp;').replace(/\"/g, '&quot;')}" title="Capture 20 Face Photos">
+                        <i class="fas fa-camera text-primary"></i> Face
+                    </button>
+                    <button class="btn btn-outline" style="padding: 0.3rem 0.6rem; font-size: 0.8rem;" data-action="edit-student" data-student='${JSON.stringify(st).replace(/&/g, '&amp;').replace(/"/g, '&quot;')}' title="Edit Student">
+                        <i class="fas fa-edit"></i>
+                    </button>
+                    <button class="btn btn-outline text-danger" style="padding: 0.3rem 0.6rem; font-size: 0.8rem;" onclick="deleteStudent(${st.id})" title="Delete Student">
+                        <i class="fas fa-trash"></i>
+                    </button>
+                </td>
+            </tr>
+        `).join('');
+
+        document.querySelectorAll('[data-action="face-capture"]').forEach(button => {
+            button.addEventListener('click', () => {
+                openFaceCaptureModal(button.dataset.studentId, button.dataset.studentName);
+            });
+        });
+
+        document.querySelectorAll('[data-action="edit-student"]').forEach(button => {
+            button.addEventListener('click', () => {
+                try {
+                    openEditStudentModal(JSON.parse(button.dataset.student));
+                } catch (e) {
+                    console.error('Failed to parse student record for editing:', e);
+                }
+            });
+        });
+
+    } catch (e) {
+        console.error("Failed to load students:", e);
+    }
+}
+
+function openAddStudentModal() {
+    document.getElementById('modal-title').innerText = "Register New Student";
+    document.getElementById('edit-id').value = "";
+    document.getElementById('student-form').reset();
+    document.getElementById('field-student-id').readOnly = false;
+    openModal('studentModal');
+}
+
+function openEditStudentModal(st) {
+    document.getElementById('modal-title').innerText = "Edit Student Details";
+    document.getElementById('edit-id').value = st.id;
+    document.getElementById('field-student-id').value = st.student_id;
+    document.getElementById('field-student-id').readOnly = true;
+    document.getElementById('field-name').value = st.name;
+    document.getElementById('field-dept').value = st.department;
+    document.getElementById('field-sem').value = st.semester;
+    document.getElementById('field-sec').value = st.section;
+    document.getElementById('field-phone').value = st.phone || '';
+    document.getElementById('field-email').value = st.email || '';
+    openModal('studentModal');
+}
+
+async function handleStudentFormSubmit(event) {
+    event.preventDefault();
+    const editId = document.getElementById('edit-id').value;
+    const form = document.getElementById('student-form');
+    const formData = new FormData(form);
+
+    const url = editId ? `/api/students/edit/${editId}` : '/api/students/add';
+
+    try {
+        const res = await fetch(url, { method: 'POST', body: formData });
+        const data = await res.json();
+        if (data.success) {
+            showToast(data.message, "success");
+            closeModal('studentModal');
+            loadStudentsTable();
+        } else {
+            showToast(data.message, "danger");
+        }
+    } catch (e) {
+        showToast("Error saving student: " + e.message, "danger");
+    }
+}
+
+async function deleteStudent(id) {
+    if (!confirm("Are you sure you want to delete this student and all their face dataset & attendance records?")) return;
+
+    try {
+        const res = await fetch(`/api/students/delete/${id}`, { method: 'POST' });
+        const data = await res.json();
+        if (data.success) {
+            showToast(data.message, "success");
+            loadStudentsTable();
+        } else {
+            showToast(data.message, "danger");
+        }
+    } catch (e) {
+        showToast("Error deleting student: " + e.message, "danger");
+    }
+}
+</script>
+{% endblock %}
